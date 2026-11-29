@@ -3,6 +3,7 @@ import copy
 import csv
 
 from pipeline.config import load_config
+from pipeline import train
 from pipeline.train import run_training
 
 def main():
@@ -43,18 +44,22 @@ def main():
         })
 
         run_name = f"experimentz_{i + 1:03d}"
-        metrics = run_training(model_cfg=model_cfg, run_name=run_name)
+        lers, losses, _ = run_training(model_cfg=model_cfg, run_name=run_name)
+
+        # run_training swapped train.encoder to this config; a fresh Decoder has the same param count as the trained one
+        num_params = sum(p.numel() for p in train.Decoder(d=params["d_model"]).parameters())
 
         row = {
             **params,
-            "parameters": metrics["parameters"],
+            "parameters": num_params,
         }
 
-        for r, ler in metrics["lers"].items():
-            row[f"ler_r{r}"] = ler
+        # final eval point per round
+        for r, ler in lers.items():
+            row[f"ler_r{r}"] = ler[-1]
 
-        for r, loss in metrics["losses"].items():
-            row[f"loss_r{r}"] = loss
+        for r, loss in losses.items():
+            row[f"loss_r{r}"] = loss[-1]
 
         results.append(row)
 

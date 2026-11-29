@@ -211,12 +211,7 @@ def run_training(model_cfg=None, run_name=None): #changed from def run_training(
         "model": model.state_dict()
     }, model_path)
     # return data for analysis
-    num_params = sum(p.numel() for p in model.parameters())
-    return {
-    "parameters": num_params,
-    "lers": {r: lers[r][-1] for r in eval_rounds},
-    "losses": {r: losses[r][-1] for r in eval_rounds},
-    } #changed from return lers, losses, total_steps
+    return lers, losses, total_steps
             
 if __name__ == "__main__":
     run_training()
