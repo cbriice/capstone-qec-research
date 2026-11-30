@@ -72,26 +72,68 @@ class Decoder(nn.Module):
         return self.head(x.mean(1)).squeeze(-1)
 
 
+
 def get_elements(t, steps, encoder_params, LR, encoder):
-    """Get the shit you need for training. Pass steps as param for setting scheduler config"""
+
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = Decoder(d=encoder_params["d_model"], encoder=encoder).to(device) #changed from model = Decoder().to(device)
-    # use AdamW as default. maybe we change this idk its pretty standard
-    opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=t["weight_decay"])
-    # warmup + either cosine or linear depending on config. linear default is arbitrary choice
-    warmup_steps = max(1, int(t["warmup_ratio"]*steps))
+
+    model = Decoder(
+        d=encoder_params["d_model"],
+        encoder=encoder
+    ).to(device)
+
+    opt = torch.optim.AdamW(
+        model.parameters(),
+        lr=LR,
+        weight_decay=t["weight_decay"]
+    )
+
+    warmup_ratio = t["warmup_ratio"]
+
+    if steps <= 0:
+        raise ValueError("Training steps must be positive")
+
+    if not 0 <= warmup_ratio < 1:
+        raise ValueError("Invalid warmup ratio")
+
+    warmup_steps = int(warmup_ratio * steps)
+    decay_steps = steps - warmup_steps
+
+    # Create learning rate decay scheduler
     if t["lr_scheduler"] == "cosine":
-        warmup = LinearLR(opt, start_factor=1e-3, end_factor=1.0, total_iters=warmup_steps)
-        cosine = CosineAnnealingLR(opt, T_max=steps - warmup_steps)
-        scheduler = SequentialLR(opt, schedulers=[warmup, cosine], milestones=[warmup_steps])
+        decay = CosineAnnealingLR(
+            opt,
+            T_max=decay_steps
+        )
     else:
-        warmup = LinearLR(opt, start_factor=1e-3, end_factor=1.0, total_iters=warmup_steps)
-        linear = LinearLR(opt, start_factor=1.0, end_factor=1e-3, total_iters=steps - warmup_steps)
-        scheduler = SequentialLR(opt, schedulers=[warmup, linear], milestones=[warmup_steps])
+        decay = LinearLR(
+            opt,
+            start_factor=1.0,
+            end_factor=1e-3,
+            total_iters=decay_steps
+        )
+
+    # Apply warmup only when requested
+    if warmup_steps > 0:
+        warmup = LinearLR(
+            opt,
+            start_factor=1e-3,
+            end_factor=1.0,
+            total_iters=warmup_steps
+        )
+
+        scheduler = SequentialLR(
+            opt,
+            schedulers=[warmup, decay],
+            milestones=[warmup_steps]
+        )
+    else:
+        scheduler = decay
 
     loss_fn = nn.BCEWithLogitsLoss()
 
     return device, model, opt, scheduler, loss_fn
+
 
 # define evaluate function to check progress during training. @torch.no_grad() blocks gradient computation to save memory since evaluate is an inference function
 @torch.no_grad()
@@ -119,8 +161,9 @@ def save_checkpoint(t, model: Decoder, opt, scheduler, path, step):
 
 # ======================= training loop ============================
 
-def run_training(model_cfg=None, run_name=None, return_summary=False): #changed from def run_training(model_cfg=None):
+def run_training(model_cfg=None, run_name=None, return_summary=False, data_dir=None): #changed from def run_training(model_cfg=None):
     cfg, t, encoder_params = initialize_config(model_cfg)
+    data_dir = DATA_DIR if data_dir is None else data_dir
     seed = cfg["seed"]
     random.seed(seed)
     torch.manual_seed(seed)
