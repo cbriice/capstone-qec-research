@@ -32,8 +32,7 @@ def make_circuit(distance: int, rounds: int, p: float, basis: str, dynamic_p: bo
             before_measure_flip_probability=p, after_reset_flip_probability=p)
     else:
         # dynamic p on: generate noise according to probabilities in alphaqubit 1 pdf table S1
-        print("using dynamic p for data generation")
-	return stim.Circuit.generated(
+        return stim.Circuit.generated(
             f"surface_code:rotated_memory_{basis}", distance=distance, rounds=rounds,
             after_clifford_depolarization=p, before_round_data_depolarization=2*p,
             before_measure_flip_probability=5*p, after_reset_flip_probability=2*p
@@ -91,6 +90,7 @@ def main() -> None:
     args = parser.parse_args()
     # generate with dynamic p
     dynamic_p = args.dynamic_p
+    print(f"use dynamic p: {dynamic_p}")
     cfg = load_config()
 
     run_dir = DATA_DIR / datetime.now().strftime("%Y-%m-%d_%H%M%S")   # one folder per run, local time
