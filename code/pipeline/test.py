@@ -15,8 +15,8 @@ import numpy as np
 from pymatching import Matching
 
 def test():
-    DATASET = Path("pipeline/data/2026-11-30_170520")
-    MODEL_PATH = "pipeline/data/train/2026-11-30_170845/best_model"
+    DATASET = Path("pipeline/data/2026-11-30_171923")
+    MODEL_PATH = "pipeline/data/train/2026-11-30_172140/best_model"
     device = "cuda" if torch.cuda.is_available() else "cpu"
     checkpoint = torch.load(MODEL_PATH, map_location=device)
     print(f"Testing {MODEL_PATH}")
@@ -73,7 +73,7 @@ def test():
     ax.set_yscale("log", nonpositive="clip")   # clip: an error bar reaching <= 0 runs to the axis edge instead of vanishing
     ax.grid(axis="y", which="both", alpha=0.3)
     plt.ylabel("LER (log scale)")
-    path = Path("train_plots/2026-11-30_171345/test.png")
+    path = Path("train_plots/2026-11-30_172639/test.png")
     fig.savefig(path)
     print(f"Saved plot to {path}")
 
