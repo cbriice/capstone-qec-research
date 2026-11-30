@@ -119,18 +119,11 @@ def save_checkpoint(t, model: Decoder, opt, scheduler, path, step):
 
 # ======================= training loop ============================
 
-def seed_training(seed):
-    """Reset batch-shuffle, weight-initialization, and dropout randomness.
-
-    Reproducibility across hardware/PyTorch versions is not guaranteed.
-    """
-    random.seed(seed)
-    torch.manual_seed(seed)  # Seeds PyTorch on CPU and CUDA devices.
-
-
 def run_training(model_cfg=None, run_name=None, return_summary=False): #changed from def run_training(model_cfg=None):
     cfg, t, encoder_params = initialize_config(model_cfg)
-    seed_training(cfg["seed"])
+    seed = cfg["seed"]
+    random.seed(seed)
+    torch.manual_seed(seed)
     L = t["num_layers"]
     LR = t["lr"]
     E = t["num_epochs"]
