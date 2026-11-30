@@ -108,6 +108,7 @@ def main() -> None:
     }
 
     t0 = time.perf_counter()
+    print(f"Generating data for memory {c["basis"]} experiment")
     for r in all_rounds:
         circuit = make_circuit(c["distance"], r, c["p"], c["basis"], dynamic_p)
         dem = circuit.detector_error_model(decompose_errors=True)   # the same DEM PyMatching is built from
