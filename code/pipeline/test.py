@@ -1,7 +1,7 @@
 """
 hand written and maintained testing script. includes MWPM baseline for same dataset as was trained on
 hardcoded:
-- training and dataset paths    :17-18
+- training and dataset paths    :18-19
 - path to save plot              :75
 """
 import torch, json
@@ -15,8 +15,8 @@ import numpy as np
 from pymatching import Matching
 
 def test():
-    DATASET = Path("pipeline/data/2026-11-19_180037")
-    MODEL_PATH = "pipeline/data/train/2026-11-19_182540/model"
+    DATASET = Path("pipeline/data/2026-11-30_152346")
+    MODEL_PATH = "pipeline/data/train/2026-11-30_153618/model"
     device = "cuda" if torch.cuda.is_available() else "cpu"
     checkpoint = torch.load(MODEL_PATH, map_location=device)
     print(f"Testing {MODEL_PATH}")
@@ -72,7 +72,7 @@ def test():
     ax.set_yscale("log", nonpositive="clip")   # clip: an error bar reaching <= 0 runs to the axis edge instead of vanishing
     ax.grid(axis="y", which="both", alpha=0.3)
     plt.ylabel("LER (log scale)")
-    path = Path("train_plots/2026-11-19_183646/test.png")
+    path = Path("/train_plots/2026-11-30_154119/test.png")
     fig.savefig(path)
     print(f"Saved plot to {path}")
 
