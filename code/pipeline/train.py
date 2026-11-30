@@ -1,5 +1,6 @@
 """
 hand written and maintained training script. i dont fw argparse so these are the following hardcoded info:
+the lines are out of date and i dont feel like updating glhf
 - training data directory :29
 - rounds to validate on   :132
 - training data stats     :114
@@ -118,7 +119,7 @@ def save_checkpoint(t, model: Decoder, opt, scheduler, path, step):
 
 # ======================= training loop ============================
 
-def run_training(model_cfg: dict = None, run_name: str = None): #changed from def run_training(model_cfg=None):
+def run_training(model_cfg: dict = None, run_name: str = None): 
     start = time.time()
     start_time = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     # Give each experiment a unique folder
@@ -127,8 +128,8 @@ def run_training(model_cfg: dict = None, run_name: str = None): #changed from de
     else:
         folder_name = start_time
 
-    save_path = str(Path(WORK_DIR) / folder_name) #changed from save_path = WORK_DIR + start_time 
-    Path(save_path).mkdir(parents=True, exist_ok=False) #changed exist_ok=True to exist_ok=False
+    save_path = str(Path(WORK_DIR) / folder_name) 
+    Path(save_path).mkdir(parents=True, exist_ok=False) 
 
     cfg, t, encoder_params = initialize_config(model_cfg)
     L = t["num_layers"]
@@ -137,7 +138,7 @@ def run_training(model_cfg: dict = None, run_name: str = None): #changed from de
     B = t["batch_size"]
     encoder = create_encoder(encoder_params, L)
 
-    t_cfg = json.dumps(t, indent=2, default=str) #changed from t_cfg = json.dumps(t, indent=2, default=str)
+    t_cfg = json.dumps(t, indent=2, default=str)
     log = setup_logger(save_path + "/train.log")
     log.info("\n===\nTRAINING RUN: %s", start_time)
     log.info("TRAINING CONFIG: \n%s", t_cfg)
