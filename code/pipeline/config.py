@@ -186,7 +186,7 @@ CONFIG_EMPTY_100 = {
 
 # ========== ACTIVE CONFIGURATION ==========
 
-ACTIVE_CONFIG = CONFIG_LR_0001
+ACTIVE_CONFIG = CONFIG
 
 """
 Parameter Optimization Notes: (in progress) 
