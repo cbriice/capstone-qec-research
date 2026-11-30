@@ -1,6 +1,5 @@
 """
 hand written and maintained training script. i dont fw argparse so these are the following hardcoded info:
-the lines are out of date and i dont feel like updating glhf
 - training data directory :29
 - rounds to validate on   :132
 - training data stats     :114
@@ -53,7 +52,7 @@ def initialize_config(override_config: dict):
 
 def create_encoder(encoder_params: dict, L: int):
     return nn.TransformerEncoder(
-            nn.TransformerEncoderLayer(**encoder_params), 
+            nn.TransformerEncoderLayer(**encoder_params),
             num_layers=L
             )   # consider norm_first if training unstable
 
@@ -71,6 +70,7 @@ class Decoder(nn.Module):
     def forward(self, v): 
         x = self.encoder(self.embed(v))
         return self.head(x.mean(1)).squeeze(-1)
+
 
 def get_elements(t, steps, encoder_params, LR, encoder):
     """Get the shit you need for training. Pass steps as param for setting scheduler config"""
@@ -107,7 +107,7 @@ def evaluate(model: Decoder, loss_fn, v, y, log):
         log.warning("EVAL: Model predicted all zero")
     return ler.item(), loss.item(), predictors.mean(), y.mean()
 
-def save_checkpoint(t, model: Decoder, opt, scheduler, path, step): 
+def save_checkpoint(t, model: Decoder, opt, scheduler, path, step):
     torch.save({
         "step": step,
         "model": model.state_dict(),
@@ -119,7 +119,23 @@ def save_checkpoint(t, model: Decoder, opt, scheduler, path, step):
 
 # ======================= training loop ============================
 
-def run_training(model_cfg: dict = None, run_name: str = None): 
+def seed_training(seed):
+    """Reset batch-shuffle, weight-initialization, and dropout randomness.
+
+    Reproducibility across hardware/PyTorch versions is not guaranteed.
+    """
+    random.seed(seed)
+    torch.manual_seed(seed)  # Seeds PyTorch on CPU and CUDA devices.
+
+
+def run_training(model_cfg=None, run_name=None, return_summary=False): #changed from def run_training(model_cfg=None):
+    cfg, t, encoder_params = initialize_config(model_cfg)
+    seed_training(cfg["seed"])
+    L = t["num_layers"]
+    LR = t["lr"]
+    E = t["num_epochs"]
+    B = t["batch_size"]
+    encoder = create_encoder(encoder_params, L)
     start = time.time()
     start_time = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     # Give each experiment a unique folder
@@ -128,17 +144,13 @@ def run_training(model_cfg: dict = None, run_name: str = None):
     else:
         folder_name = start_time
 
-    save_path = str(Path(WORK_DIR) / folder_name) 
-    Path(save_path).mkdir(parents=True, exist_ok=False) 
+    save_path = str(Path(WORK_DIR) / folder_name) #changed from save_path = WORK_DIR + start_time 
+    Path(save_path).mkdir(parents=True, exist_ok=False) #changed exist_ok=True to exist_ok=False
 
-    cfg, t, encoder_params = initialize_config(model_cfg)
-    L = t["num_layers"]
-    LR = t["lr"]
-    E = t["num_epochs"]
-    B = t["batch_size"]
-    encoder = create_encoder(encoder_params, L)
+    current_training_cfg = dict(t) # added
+    current_training_cfg["seed"] = cfg["seed"]
 
-    t_cfg = json.dumps(t, indent=2, default=str)
+    t_cfg = json.dumps(current_training_cfg, indent=2, default=str) #changed from t_cfg = json.dumps(t, indent=2, default=str)
     log = setup_logger(save_path + "/train.log")
     log.info("\n===\nTRAINING RUN: %s", start_time)
     log.info("TRAINING CONFIG: \n%s", t_cfg)
@@ -172,6 +184,34 @@ def run_training(model_cfg: dict = None, run_name: str = None):
         Xv, yv = Xv.to(device), yv.to(device)
         eval_data[r] = (Xv, yv)
 
+    best_metrics = None
+
+    def validate(step):
+        nonlocal best_metrics
+        metrics = {"step": step, "lers": {}, "losses": {}}
+        log.info("entering eval at steps=%d", step)
+        for r in eval_rounds:
+            Xv, yv = eval_data[r]
+            ler, loss_eval, pred_mean, y_mean = evaluate(model, loss_fn, Xv, yv, log)
+            log.info("r= %d, LER=%.4g, loss=%.4g, predictor_mean=%.4g, true_mean=%0.4g", r, ler, loss_eval, pred_mean, y_mean)
+            if ler > 0.5:
+                log.warning("High LER detected")
+            lers[r].append(ler)
+            losses[r].append(loss_eval)
+            metrics["lers"][r] = ler
+            metrics["losses"][r] = loss_eval
+        # Give each round count equal weight when selecting a checkpoint.
+        metrics["mean_val_loss"] = sum(metrics["losses"].values()) / len(eval_rounds)
+        if best_metrics is None or metrics["mean_val_loss"] < best_metrics["mean_val_loss"]:
+            best_metrics = metrics
+            torch.save({
+                "config": t_cfg,
+                "model": model.state_dict(),
+                "validation": metrics,
+            }, save_path + "/best_model")
+            log.info("Saved best_model at step %d | mean validation loss=%.6g", step, metrics["mean_val_loss"])
+        return metrics
+
     # epoch outer loop
     for epoch in range(E):
         log.info("Beginning epoch %s", epoch+1)
@@ -193,20 +233,18 @@ def run_training(model_cfg: dict = None, run_name: str = None):
             # every 100 steps, run evaluate()
             step_inc = 100 if cfg["dataset"]["train_val_shots"] <= 1e6 else 1000
             if i % step_inc == 0:
-                log.info("entering eval at steps=%d", num_steps+i)
-                for r in eval_rounds:
-                    Xv, yv = eval_data[r]
-                    ler, loss_eval, pred_mean, y_mean = evaluate(model, loss_fn, Xv, yv, log)
-                    log.info("r= %d, LER=%.4g, loss=%.4g, predictor_mean=%.4g, true_mean=%0.4g", r, ler, loss_eval, pred_mean, y_mean)
-                    if ler > 0.5:
-                        log.warning("High LER detected")
-                    lers[r].append(ler)
-                    losses[r].append(loss_eval)
+                validate(num_steps + i + 1)
         # save checkpoint at each epoch
         num_steps += len(chunks)
         log.info("saving checkpoint for epoch %d", epoch+1)
         # don't need to save checkpoint for last epoch
-        if epoch != E - 1: save_checkpoint(t, model, opt, scheduler, save_path + f"/e{epoch:02d}", num_steps)
+        if epoch != E - 1: save_checkpoint(current_training_cfg, model, opt, scheduler, save_path + f"/e{epoch:02d}", num_steps)
+
+    # Always evaluate the final weights, even if training ends between checks.
+    log.info("Final validation")
+    final_metrics = validate(num_steps)
+    summary = {"best": best_metrics, "final": final_metrics, "output_dir": save_path}
+    Path(save_path, "validation_summary.json").write_text(json.dumps(summary, indent=2))
 
     model_path = save_path + "/model"
     end = time.time()
@@ -214,9 +252,12 @@ def run_training(model_cfg: dict = None, run_name: str = None):
     log.info("Saving model to %s\n", model_path)
     torch.save({
         "config": t_cfg,
-        "model": model.state_dict()
+        "model": model.state_dict(),
+        "validation": final_metrics,
     }, model_path)
     # return data for analysis
+    if return_summary:
+        return lers, losses, total_steps, summary
     return lers, losses, total_steps
             
 if __name__ == "__main__":
