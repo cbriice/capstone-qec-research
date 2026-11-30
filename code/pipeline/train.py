@@ -30,20 +30,35 @@ def setup_logger(log_path: str) -> logging.Logger:
 # data directory
 DATA_DIR = "pipeline/data/2026-11-17_135223/"
 
-# initialize TransformerEncoder from config
-cfg = load_config()
-t = cfg["training"]
-encoder_params = t["encoder"]
-L = t["num_layers"]
-LR = t["lr"]
-E = t["num_epochs"]
-B = t["batch_size"]
+# deep merge two dicts. so that .update() doesn't override base config naively
+def deep_merge(base: dict, override: dict):
+    out = dict(base)
+    for k, v in override.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
 
-encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**encoder_params), num_layers=L)   # consider norm_first if training unstable
+# if wrapper passes config, update the base one, otherwise just use from config.py
+def initialize_config(override_config: dict):
+    cfg = load_config()
+    if override_config is not None:
+        cfg = deep_merge(cfg, override_config)
+    t = cfg["training"]
+    encoder_params = t["encoder"]
+
+    return cfg, t, encoder_params
+
+def create_encoder(encoder_params: dict, L: int):
+    return nn.TransformerEncoder(
+            nn.TransformerEncoderLayer(**encoder_params), 
+            num_layers=L
+            )   # consider norm_first if training unstable
 
 # Decoder is the attention pipeline e2e
 class Decoder(nn.Module):
-    def __init__(self, d=encoder_params["d_model"]):
+    def __init__(self, d: int, encoder):
         super().__init__()
         # embed into d_model dimensions. 6 = num features per token.
         self.embed = nn.Linear(6, d)
@@ -56,19 +71,10 @@ class Decoder(nn.Module):
         x = self.encoder(self.embed(v))
         return self.head(x.mean(1)).squeeze(-1)
 
-
-def set_model_config(model_cfg):
-    global encoder, encoder_params, L
-    
-    encoder_params = model_cfg["encoder"]
-    L = model_cfg["num_layers"]
-    
-    encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**encoder_params), num_layers=L)
-
-def get_elements(steps):
+def get_elements(t, steps, encoder_params, LR, encoder):
     """Get the shit you need for training. Pass steps as param for setting scheduler config"""
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = Decoder(d=encoder_params["d_model"]).to(device) #changed from model = Decoder().to(device)
+    model = Decoder(d=encoder_params["d_model"], encoder=encoder).to(device) #changed from model = Decoder().to(device)
     # use AdamW as default. maybe we change this idk its pretty standard
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=t["weight_decay"])
     # warmup + either cosine or linear depending on config. linear default is arbitrary choice
@@ -100,7 +106,7 @@ def evaluate(model: Decoder, loss_fn, v, y, log):
         log.warning("EVAL: Model predicted all zero")
     return ler.item(), loss.item(), predictors.mean(), y.mean()
 
-def save_checkpoint(model: Decoder, opt, scheduler, path, step): 
+def save_checkpoint(t, model: Decoder, opt, scheduler, path, step): 
     torch.save({
         "step": step,
         "model": model.state_dict(),
@@ -112,9 +118,7 @@ def save_checkpoint(model: Decoder, opt, scheduler, path, step):
 
 # ======================= training loop ============================
 
-def run_training(model_cfg=None, run_name=None): #changed from def run_training(model_cfg=None):
-    if model_cfg is not None:
-        set_model_config(model_cfg)
+def run_training(model_cfg: dict = None, run_name: str = None): #changed from def run_training(model_cfg=None):
     start = time.time()
     start_time = datetime.now().strftime("%Y-%m-%d_%H%M%S")
     # Give each experiment a unique folder
@@ -126,13 +130,14 @@ def run_training(model_cfg=None, run_name=None): #changed from def run_training(
     save_path = str(Path(WORK_DIR) / folder_name) #changed from save_path = WORK_DIR + start_time 
     Path(save_path).mkdir(parents=True, exist_ok=False) #changed exist_ok=True to exist_ok=False
 
-    current_training_cfg = dict(t) # added
+    cfg, t, encoder_params = initialize_config(model_cfg)
+    L = t["num_layers"]
+    LR = t["lr"]
+    E = t["num_epochs"]
+    B = t["batch_size"]
+    encoder = create_encoder(encoder_params, L)
 
-    if model_cfg is not None:
-        current_training_cfg["encoder"] = model_cfg["encoder"] #added
-        current_training_cfg["num_layers"] = model_cfg["num_layers"] #added
-
-    t_cfg = json.dumps(current_training_cfg, indent=2, default=str) #changed from t_cfg = json.dumps(t, indent=2, default=str)
+    t_cfg = json.dumps(t, indent=2, default=str) #changed from t_cfg = json.dumps(t, indent=2, default=str)
     log = setup_logger(save_path + "/train.log")
     log.info("\n===\nTRAINING RUN: %s", start_time)
     log.info("TRAINING CONFIG: \n%s", t_cfg)
@@ -152,7 +157,7 @@ def run_training(model_cfg=None, run_name=None): #changed from def run_training(
     batches = {r: load_tokens(DATA_DIR, "train", r) for r in range(r_min, r_max + 1)}
     chunks = [(xs, ys) for X, y in batches.values() for xs, ys in zip(X.split(B), y.split(B))]
     total_steps = E * len(chunks)
-    device, model, opt, scheduler, loss_fn = get_elements(total_steps)
+    device, model, opt, scheduler, loss_fn = get_elements(t, total_steps, encoder_params, LR, encoder)
 
     # load eval data
     lers = {}
@@ -200,7 +205,7 @@ def run_training(model_cfg=None, run_name=None): #changed from def run_training(
         num_steps += len(chunks)
         log.info("saving checkpoint for epoch %d", epoch+1)
         # don't need to save checkpoint for last epoch
-        if epoch != E - 1: save_checkpoint(model, opt, scheduler, save_path + f"/e{epoch:02d}", num_steps)
+        if epoch != E - 1: save_checkpoint(t, model, opt, scheduler, save_path + f"/e{epoch:02d}", num_steps)
 
     model_path = save_path + "/model"
     end = time.time()
