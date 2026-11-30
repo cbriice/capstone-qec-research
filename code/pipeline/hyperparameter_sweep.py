@@ -44,22 +44,32 @@ def main():
         })
 
         run_name = f"experimentz_{i + 1:03d}"
-        lers, losses, _ = run_training(model_cfg=model_cfg, run_name=run_name)
+        _, _, _, summary = run_training(
+            model_cfg=model_cfg, run_name=run_name, return_summary=True
+        )
 
         # run_training swapped train.encoder to this config; a fresh Decoder has the same param count as the trained one
         num_params = sum(p.numel() for p in train.Decoder(d=params["d_model"]).parameters())
 
         row = {
             **params,
+            "seed": cfg["seed"],
             "parameters": num_params,
         }
 
-        # final eval point per round
-        for r, ler in lers.items():
-            row[f"ler_r{r}"] = ler[-1]
-
-        for r, loss in losses.items():
-            row[f"loss_r{r}"] = loss[-1]
+        # Existing ler_r*/loss_r* columns refer to the selected best checkpoint,
+        # so plot_sweep ranks all architectures using the same selection rule.
+        row["checkpoint"] = "best_model"
+        row["output_dir"] = summary["output_dir"]
+        for name in ("best", "final"):
+            metrics = summary[name]
+            row[f"{name}_step"] = metrics["step"]
+            row[f"{name}_mean_val_loss"] = metrics["mean_val_loss"]
+            prefix = "" if name == "best" else "final_"
+            for r, ler in metrics["lers"].items():
+                row[f"{prefix}ler_r{r}"] = ler
+            for r, loss in metrics["losses"].items():
+                row[f"{prefix}loss_r{r}"] = loss
 
         results.append(row)
 
