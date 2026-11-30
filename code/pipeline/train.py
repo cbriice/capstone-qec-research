@@ -28,7 +28,7 @@ def setup_logger(log_path: str) -> logging.Logger:
     return log
 
 # data directory
-DATA_DIR = "pipeline/data/2026-11-30_161853/"
+DATA_DIR = "pipeline/data/2026-11-30_170520/"
 
 # deep merge two dicts. so that .update() doesn't override base config naively
 def deep_merge(base: dict, override: dict):
@@ -151,9 +151,9 @@ def run_training(model_cfg=None, run_name=None, return_summary=False): #changed 
     # we might need more epochs to train it not to just predict only zeros
     log.info("training data from %s", DATA_DIR)
     log.info("DATA STATISTICS: %s", 
-             """train:  9,000,000 shots over 10 round counts | empty  52.1% | label = 1  6.85%
-                val:  1,000,000 shots over 10 round counts | empty  74.7% | label = 1  3.61%
-                test:  2,000,000 shots over 10 round counts | empty  74.7% | label = 1  3.59%""")
+             """train:  9,000,000 shots over 10 round counts | empty  33.4% | label = 1  9.26%
+                val:  1,000,000 shots over 10 round counts | empty  56.7% | label = 1  5.95%
+                test:  2,000,000 shots over 10 round counts | empty  56.7% | label = 1  5.91%""")
             
     # global step counter
     num_steps = 0
