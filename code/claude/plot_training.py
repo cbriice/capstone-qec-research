@@ -45,8 +45,10 @@ def plot_series(series: dict, num_epochs: int, ylabel: str, title: str, path: Pa
 
     ax.set_title(title, color=INK, loc="left")
     ax.set_xlabel("eval step (every 100 train steps; dashed = epoch boundary)", color=INK_2)
-    ax.set_ylabel(ylabel, color=INK_2)
-    ax.grid(axis="y", color=GRID, lw=0.8)
+    ax.set_ylabel(f"{ylabel} (log scale)", color=INK_2)
+    ax.set_yscale("log", nonpositive="mask")             # LER can hit 0 at an eval point: drop it, don't crash
+    ax.grid(axis="y", which="major", color=GRID, lw=0.8)
+    ax.grid(axis="y", which="minor", color=GRID, lw=0.4, alpha=0.6)
     ax.set_axisbelow(True)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)

@@ -2,7 +2,7 @@
 hand written and maintained testing script. includes MWPM baseline for same dataset as was trained on
 hardcoded:
 - training and dataset paths    :17-18
-- path to save plot              :72
+- path to save plot              :75
 """
 import torch, json
 from pipeline.train import Decoder
@@ -69,7 +69,9 @@ def test():
     ax.legend()
     plt.title("Z memory LERs for each round count 3-10 at p=1e-3 uniform stochastic pauli noise")
     plt.xlabel("rounds")
-    plt.ylabel("LER")
+    ax.set_yscale("log", nonpositive="clip")   # clip: an error bar reaching <= 0 runs to the axis edge instead of vanishing
+    ax.grid(axis="y", which="both", alpha=0.3)
+    plt.ylabel("LER (log scale)")
     path = Path("train_plots/2026-11-19_183646/test.png")
     fig.savefig(path)
     print(f"Saved plot to {path}")
