@@ -11,10 +11,10 @@ def main():
 
     #start with a small search space
     search_space = {
-        "d_model": [8, 16, 32],
+        "d_model": [16, 32],
         "nhead": [1, 2, 4],
         "num_layers": [1, 2, 3, 4],
-        "dim_feedforward": [16, 32],
+        "dim_feedforward": [64, 128],
     }
 
     keys = list(search_space.keys())
