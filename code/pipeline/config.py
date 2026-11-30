@@ -17,7 +17,7 @@ CONFIG: dict = {
   "seed": 1234,
   "circuit": {
     "distance": 3,
-    "basis": "z",
+    "basis": "x",
     "p": 0.001
   },
   "rounds": [1, 10],              # [min, max], inclusive; equal shots per r in every split (AQ1 pretraining used 1..25)

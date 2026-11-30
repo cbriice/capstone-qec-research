@@ -68,7 +68,7 @@ def test():
     ax.errorbar(range(r_low, r_hi+1), lers, yerr=se(lers, ns), capsize=3, label="Transformer")
     ax.errorbar(range(r_low, r_hi+1), mwpm_lers, yerr=se(mwpm_lers, ns), capsize=3, label="MWPM", color='r')
     ax.legend()
-    plt.title("Z memory LERs for each round count 3-10 at p=1e-3 uniform stochastic pauli noise")
+    plt.title("X memory LERs for each round count 1-10 at p=1e-3 uniform stochastic pauli noise")
     plt.xlabel("rounds")
     ax.set_yscale("log", nonpositive="clip")   # clip: an error bar reaching <= 0 runs to the axis edge instead of vanishing
     ax.grid(axis="y", which="both", alpha=0.3)
