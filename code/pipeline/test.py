@@ -2,10 +2,10 @@
 hand written and maintained testing script. includes MWPM baseline for same dataset as was trained on
 hardcoded:
 - training and dataset paths    :18-19
-- path to save plot              :75
+- path to save plot              :76
 """
 import torch, json
-from pipeline.train import Decoder
+from pipeline.train import Decoder, create_encoder
 from pipeline.stim_preprocessing import load_tokens
 from pipeline.config import load_config
 import matplotlib.pyplot as plt
@@ -31,7 +31,8 @@ def test():
     # get rounds from config
     cfg = load_config()
     r_low, r_hi = cfg["rounds"]
-    model = Decoder().to(device)
+    t = cfg["training"]
+    model = Decoder(d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"])).to(device)
     model.load_state_dict(checkpoint["model"])
     model.eval()
 
@@ -72,7 +73,7 @@ def test():
     ax.set_yscale("log", nonpositive="clip")   # clip: an error bar reaching <= 0 runs to the axis edge instead of vanishing
     ax.grid(axis="y", which="both", alpha=0.3)
     plt.ylabel("LER (log scale)")
-    path = Path("/train_plots/2026-11-30_154119/test.png")
+    path = Path("train_plots/2026-11-30_154119/test.png")
     fig.savefig(path)
     print(f"Saved plot to {path}")
 
