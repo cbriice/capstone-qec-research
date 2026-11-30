@@ -46,6 +46,148 @@ CONFIG: dict = {
   }
 }
 
+#Changes learning rate
+CONFIG_LR_0001 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "lr": 1e-4,
+    },
+}
+
+CONFIG_LR_001 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "lr": 1e-3,
+    },
+}
+
+CONFIG_LR_002 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "lr": 2e-3,
+    },
+}
+#Changes dropout
+CONFIG_DROPOUT_0 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "encoder": {
+            **CONFIG["training"]["encoder"],
+            "dropout": 0.0,
+        },
+    },
+}
+
+CONFIG_DROPOUT_10 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "encoder": {
+            **CONFIG["training"]["encoder"],
+            "dropout": 0.10,
+        },
+    },
+}
+
+CONFIG_DROPOUT_20 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "encoder": {
+            **CONFIG["training"]["encoder"],
+            "dropout": 0.20,
+        },
+    },
+}
+#Changes weight decay
+CONFIG_WD_0 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "weight_decay": 0.0,
+    },
+}
+
+CONFIG_WD_001 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "weight_decay": 0.001,
+    },
+}
+
+CONFIG_WD_10 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "weight_decay": 0.1,
+    },
+}
+# Changes warmup ratio
+CONFIG_WARMUP_0 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "warmup_ratio": 0.0,
+    },
+}
+
+CONFIG_WARMUP_05 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "warmup_ratio": 0.05,
+    },
+}
+
+CONFIG_WARMUP_20 = {
+    **CONFIG,
+    "training": {
+        **CONFIG["training"],
+        "warmup_ratio": 0.20,
+    },
+}
+# changes train_empty_keep_fraction
+CONFIG_EMPTY_10 = {
+    **CONFIG,
+    "dataset": {
+        **CONFIG["dataset"],
+        "train_empty_keep_fraction": 0.10,
+    },
+}
+
+CONFIG_EMPTY_50 = {
+    **CONFIG,
+    "dataset": {
+        **CONFIG["dataset"],
+        "train_empty_keep_fraction": 0.50,
+    },
+}
+
+CONFIG_EMPTY_75 = {
+    **CONFIG,
+    "dataset": {
+        **CONFIG["dataset"],
+        "train_empty_keep_fraction": 0.75,
+    },
+}
+
+CONFIG_EMPTY_100 = {
+    **CONFIG,
+    "dataset": {
+        **CONFIG["dataset"],
+        "train_empty_keep_fraction": 1.0,
+    },
+}
+
+# ========== ACTIVE CONFIGURATION ==========
+
+ACTIVE_CONFIG = CONFIG_LR_0001
+
 """
 Parameter Optimization Notes: (in progress) 
 * Testing embedding dimensions: d ∈ {8, 16, 32} (keep all other params fixed). 
@@ -81,7 +223,7 @@ z = w^Tg + b, g = 1/N * sum(LN(e_L)); z is per-basis.
 # ============================================================================================
 
 def load_config() -> dict[str, Any]:
-    cfg = CONFIG
+    cfg = ACTIVE_CONFIG
     c, r, d = cfg["circuit"], cfg["rounds"], cfg["dataset"]
     # validate config params
     assert c["distance"] >= 3 and c["distance"] % 2 == 1, "circuit.distance must be odd and >= 3"
