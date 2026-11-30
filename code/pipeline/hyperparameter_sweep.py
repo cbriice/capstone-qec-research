@@ -45,11 +45,14 @@ def main():
 
         run_name = f"experimentz_{i + 1:03d}"
         _, _, _, summary = run_training(
-            model_cfg=model_cfg, run_name=run_name, return_summary=True
+            model_cfg={"training": model_cfg}, run_name=run_name, return_summary=True
         )
 
-        # run_training swapped train.encoder to this config; a fresh Decoder has the same param count as the trained one
-        num_params = sum(p.numel() for p in train.Decoder(d=params["d_model"]).parameters())
+        # Build a separate model to count parameters with the new explicit encoder API.
+        count_encoder = train.create_encoder(model_cfg["encoder"], model_cfg["num_layers"])
+        count_model = train.Decoder(d=params["d_model"], encoder=count_encoder)
+        num_params = sum(p.numel() for p in count_model.parameters())
+        del count_model, count_encoder
 
         row = {
             **params,

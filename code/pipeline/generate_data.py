@@ -22,13 +22,21 @@ SPLIT_IDS = {"train": 0, "val": 1, "test": 2}   # part of each (split, rounds) s
 MAX_CHUNK_BYTES = 1 << 28                       # max detector bytes per sampler call (1 byte per bit), bounds peak memory
 
 
-def make_circuit(distance: int, rounds: int, p: float, basis: str) -> stim.Circuit:
+def make_circuit(distance: int, rounds: int, p: float, basis: str, dynamic_p: bool = False) -> stim.Circuit:
     # Rotated surface-code memory experiment with uniform circuit-level depolarizing noise: all four of
     # Stim's generator noise channels at strength p (the noise model of research_log settled conclusion #4).
-    return stim.Circuit.generated(
-        f"surface_code:rotated_memory_{basis}", distance=distance, rounds=rounds,
-        after_clifford_depolarization=p, before_round_data_depolarization=p,
-        before_measure_flip_probability=p, after_reset_flip_probability=p)
+    if not dynamic_p:
+        return stim.Circuit.generated(
+            f"surface_code:rotated_memory_{basis}", distance=distance, rounds=rounds,
+            after_clifford_depolarization=p, before_round_data_depolarization=p,
+            before_measure_flip_probability=p, after_reset_flip_probability=p)
+    else:
+        # dynamic p on: generate noise according to probabilities in alphaqubit 1 pdf table S1
+        return stim.Circuit.generated(
+            f"surface_code:rotated_memory_{basis}", distance=distance, rounds=rounds,
+            after_clifford_depolarization=p, before_round_data_depolarization=2*p,
+            before_measure_flip_probability=5*p, after_reset_flip_probability=2*p
+        )
 
 
 def split_evenly(total: int, rounds: list[int]) -> dict[int, int]:
@@ -78,6 +86,10 @@ def sample_round(dem: stim.DetectorErrorModel, n_target: int, empty_keep: float,
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
+    parser.add_argument("--dynamic-p", type=bool, default=False)
+    args = parser.parse_args()
+    # generate with dynamic p
+    dynamic_p = args.dynamic_p
     cfg = load_config()
 
     run_dir = DATA_DIR / datetime.now().strftime("%Y-%m-%d_%H%M%S")   # one folder per run, local time
@@ -97,7 +109,7 @@ def main() -> None:
 
     t0 = time.perf_counter()
     for r in all_rounds:
-        circuit = make_circuit(c["distance"], r, c["p"], c["basis"])
+        circuit = make_circuit(c["distance"], r, c["p"], c["basis"], dynamic_p)
         dem = circuit.detector_error_model(decompose_errors=True)   # the same DEM PyMatching is built from
         circuit.to_file(run_dir / "circuits" / f"r{r:03d}.stim")
         dem.to_file(run_dir / "circuits" / f"r{r:03d}.dem")
