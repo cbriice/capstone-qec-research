@@ -6,3 +6,4 @@
 .DS_Store
 .mcp.json
 code/pipeline/data/
+.vscode/
