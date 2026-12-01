@@ -47,7 +47,7 @@ def split_evenly(total: int, rounds: list[int]) -> dict[int, int]:
 
 def shots_per_round(cfg: dict[str, Any], split: str) -> dict[int, int]:
     # Stratified allocation: equal shots per round count over every r in [min, max] (no random draw of r).
-    (lo, hi), dc = (11, 21), cfg["dataset"]
+    (lo, hi), dc = cfg["rounds"], cfg["dataset"]
     if split == "test":
         total = dc["test_shots"]
     else:
