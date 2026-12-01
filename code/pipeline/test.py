@@ -16,7 +16,7 @@ from pymatching import Matching
 
 def test():
     DATASET = Path("pipeline/data/2026-11-30_171923")
-    MODEL_PATH = "pipeline/data/train/2026-11-30_214719/best_model"
+    MODEL_PATH = "pipeline/data/train/2026-12-01_000832/best_model"
     device = "cuda" if torch.cuda.is_available() else "cpu"
     checkpoint = torch.load(MODEL_PATH, map_location=device)
     print(f"Testing {MODEL_PATH}")
@@ -53,7 +53,7 @@ def test():
         # MWPM comparison
         dem = stim.DetectorErrorModel.from_file(DATASET / "circuits" / f"r{r:03d}.dem")
         f = np.load(DATASET / "test" / f"r{r:03d}.npz")
-        pred = Matching.from_detector_error_model(dem).decode_batch(f["dets"])
+        pred = Matching.from_detector_error_model(dem, enable_correlations=True).decode_batch(f["dets"])
         mwpm_ler = (pred[:, 0] != f["obs"][:, 0]).mean()
         del f
         mwpm_lers.append(mwpm_ler)
@@ -73,7 +73,7 @@ def test():
     ax.set_yscale("log", nonpositive="clip")   # clip: an error bar reaching <= 0 runs to the axis edge instead of vanishing
     ax.grid(axis="y", which="both", alpha=0.3)
     plt.ylabel("LER (log scale)")
-    path = Path("train_plots/2026-11-30_215243/test.png")
+    path = Path("train_plots/2026-12-01_001353/test_mwpm_corr.png")
     fig.savefig(path)
     print(f"Saved plot to {path}")
 
