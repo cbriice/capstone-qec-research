@@ -41,7 +41,7 @@ CONFIG: dict = {
     "warmup_ratio": 0.1,
     "lr_scheduler": "cosine",
     "num_epochs": 5,              
-    "lr": 1e-3,
+    "lr": 5e-3,
     "weight_decay": 0.01,           # L2 regularization term for AdamW applied to each theta directly 
   }
 }
