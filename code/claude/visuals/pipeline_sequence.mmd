@@ -1,0 +1,35 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Arial", "fontSize": "16px", "primaryColor": "#A8231B", "primaryTextColor": "#ffffff", "primaryBorderColor": "#A8231B", "actorBkg": "#A8231B", "actorTextColor": "#ffffff", "actorBorder": "#A8231B", "actorLineColor": "#BBBBBB", "signalColor": "#333333", "signalTextColor": "#222222", "noteBkgColor": "#F0F0F0", "noteBorderColor": "#D9D9D9", "noteTextColor": "#5F6B6B", "loopTextColor": "#A8231B", "labelBoxBkgColor": "#ffffff", "labelBoxBorderColor": "#A8231B", "labelTextColor": "#A8231B", "activationBkgColor": "#F0F0F0", "activationBorderColor": "#A8231B"}, "sequence": {"mirrorActors": false, "actorMargin": 30, "width": 175, "messageMargin": 30, "noteMargin": 8, "boxMargin": 6}}}%%
+sequenceDiagram
+    participant C as config.py
+    participant G as generate_data.py
+    participant S as Stim
+    participant D as data/
+    participant P as stim_preprocessing.py
+    participant T as train.py
+    participant E as test.py
+    participant M as PyMatching
+
+    G->>C: load_config()
+    loop r = 1 … 10
+        G->>S: circuit(d=3, r, p) → DEM
+        S-->>G: sampled dets, obs
+        G->>D: r.stim, r.dem, {train, val, test}/r.npz
+    end
+    Note over G,D: train split keeps 1/3 of empty syndromes
+
+    T->>C: load_config()
+    T->>P: load_tokens(train / val, r)
+    P->>D: read circuit + shots
+    P-->>T: tokens [shots, dets, 6], labels
+    Note over P,T: token = syndrome, x, y, t, is_z, is_final
+    loop epochs × shuffled batches
+        Note over T: embed → encoder → mean-pool → logit<br/>BCE loss, AdamW + cosine LR
+    end
+    T->>D: best_model (min mean val loss)
+
+    E->>D: load best_model
+    E->>P: load_tokens(test, r)
+    P-->>E: tokens, labels
+    E->>M: decode test dets with r.dem
+    M-->>E: MWPM predictions
+    Note over E,M: LER vs r: transformer vs MWPM
