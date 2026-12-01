@@ -3,6 +3,8 @@
 Run from anywhere (it chdirs to code/ so train.py's relative paths resolve):
     python3 claude/plot_training.py            # from code/
     python3 claude/plot_training.py --tag cos  # optional suffix on the output folder name
+    python3 claude/plot_training.py --resume --dataset pipeline/data/<ds> --checkpoint pipeline/data/train/<run>/best_model --epochs 2
+        # same flags as pipeline/train.py: start from a checkpoint's weights (fresh optimizer + LR schedule) on another dataset
 
 Output (git-tracked): code/train_plots/<timestamp>[_tag]/
     loss.png      val BCE per round family vs eval step
@@ -11,7 +13,7 @@ Output (git-tracked): code/train_plots/<timestamp>[_tag]/
     metrics.json  raw lers/losses + total_steps, so plots can be redrawn without retraining
 """
 
-import argparse, json, os, sys
+import argparse, copy, json, os, sys
 from datetime import datetime
 from pathlib import Path
 
@@ -62,12 +64,23 @@ def plot_series(series: dict, num_epochs: int, ylabel: str, title: str, path: Pa
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", default="", help="suffix for the output folder, e.g. 'cosine'")
+    ap.add_argument("--resume", action="store_true", help="start from --checkpoint's weights, train on --dataset")
+    ap.add_argument("--dataset", type=Path, default=None)
+    ap.add_argument("--checkpoint", type=Path, default=None)
+    ap.add_argument("--epochs", type=int, default=None, help="override num_epochs from config.py")
     args = ap.parse_args()
+    if args.resume != (args.dataset is not None) or args.resume != (args.checkpoint is not None):
+        ap.error("--resume, --dataset and --checkpoint must be passed together")
 
-    cfg = load_config()
-    E = cfg["training"]["num_epochs"]
+    cfg = copy.deepcopy(load_config())          # load_config returns the global dict; don't mutate it
+    E = args.epochs or cfg["training"]["num_epochs"]
+    if args.epochs:
+        cfg["training"]["num_epochs"] = args.epochs
+    if args.resume:
+        cfg["resume"] = {"dataset": str(args.dataset), "checkpoint": str(args.checkpoint)}
 
-    lers, losses, total_steps = run_training()
+    lers, losses, total_steps = run_training(ds_to_resume_path=args.dataset, num_epochs=args.epochs,
+                                             checkpoint=args.checkpoint)
 
     name = datetime.now().strftime("%Y-%m-%d_%H%M%S") + (f"_{args.tag}" if args.tag else "")
     out = OUT_ROOT / name

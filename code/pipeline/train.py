@@ -13,6 +13,7 @@ import json, logging, random, time
 from datetime import datetime
 from pathlib import Path
 from torch.optim.lr_scheduler import LinearLR, CosineAnnealingLR, SequentialLR
+import argparse
 
 # each training run gets its own folder under WORK_DIR: checkpoints, final model, train.log
 WORK_DIR = "pipeline/data/train/"
@@ -119,51 +120,67 @@ def save_checkpoint(t, model: Decoder, opt, scheduler, path, step):
 
 # ======================= training loop ============================
 
-def run_training(model_cfg=None, run_name=None, return_summary=False): #changed from def run_training(model_cfg=None):
+def run_training(
+        model_cfg=None, run_name=None, return_summary=False,       # params for hyperparam sweep code
+        ds_to_resume_path=None, num_epochs=None, checkpoint=None   # checkpoint override params - argparse
+    ):
+    # bookkeeping
+    start = time.time()
+    start_time = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    if run_name is not None:
+        folder_name = f"{start_time}_{run_name}"
+    else:
+        folder_name = start_time
+    save_path = str(Path(WORK_DIR) / folder_name) 
+    Path(save_path).mkdir(parents=True, exist_ok=False) 
+    log = setup_logger(save_path + "/train.log")
+    log.info("\n===\nTRAINING RUN: %s", start_time)
+    if ds_to_resume_path is not None and checkpoint is None:
+        log.warning("warning: you are training a model from scratch! consider --checkpoint=<checkpoint_to_resume_from>")
+    # actual training shit starts here
+    if ds_to_resume_path is not None:
+        log.info("LOADING DATA FOR CHECKPOINT RESUME: %s", ds_to_resume_path)
+        data_dir = ds_to_resume_path
+    else:
+        data_dir = DATA_DIR
+    # if model has LER >4% then predicting all zeros is more accurate.
+    # we might need more epochs to train it not to just predict only zeros
+    log.info("training data from %s", data_dir)
     cfg, t, encoder_params = initialize_config(model_cfg)
     seed = cfg["seed"]
     random.seed(seed)
     torch.manual_seed(seed)
     L = t["num_layers"]
     LR = t["lr"]
-    E = t["num_epochs"]
+    if num_epochs is None:
+        log.info("using epoch count from config")
+        E = t["num_epochs"]
+    else:
+        log.info("using custom epoch override: %d", num_epochs)
+        E = num_epochs
     B = t["batch_size"]
     encoder = create_encoder(encoder_params, L)
-    start = time.time()
-    start_time = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    # Give each experiment a unique folder
-    if run_name is not None:
-        folder_name = f"{start_time}_{run_name}"
-    else:
-        folder_name = start_time
-
-    save_path = str(Path(WORK_DIR) / folder_name) #changed from save_path = WORK_DIR + start_time 
-    Path(save_path).mkdir(parents=True, exist_ok=False) #changed exist_ok=True to exist_ok=False
 
     current_training_cfg = dict(t) # added
     current_training_cfg["seed"] = cfg["seed"]
 
-    t_cfg = json.dumps(current_training_cfg, indent=2, default=str) #changed from t_cfg = json.dumps(t, indent=2, default=str)
-    log = setup_logger(save_path + "/train.log")
-    log.info("\n===\nTRAINING RUN: %s", start_time)
+    t_cfg = json.dumps(current_training_cfg, indent=2, default=str) 
     log.info("TRAINING CONFIG: \n%s", t_cfg)
-    # adding this just so i can remember data distribution from logs. if model has LER >4% then predicting all zeros is more accurate.
-    # we might need more epochs to train it not to just predict only zeros
-    log.info("training data from %s", DATA_DIR)
-    log.info("DATA STATISTICS: %s", 
-             """train:  9,000,000 shots over 10 round counts | empty  33.5% | label = 1  9.25%
-  val:  1,000,000 shots over 10 round counts | empty  56.8% | label = 1  5.91%
- test:  2,000,000 shots over 10 round counts | empty  56.7% | label = 1  5.90%""")
             
     # global step counter
     num_steps = 0
     # load training data and unpack rounds in fixed batch sizes
     # assume working dir is code/ and data is fixed under pipeline/data/{day}/train
     r_min, r_max = cfg["rounds"]
-    batches = {r: load_tokens(DATA_DIR, "train", r) for r in range(r_min, r_max + 1)}
+    batches = {r: load_tokens(data_dir, "train", r) for r in range(r_min, r_max + 1)}
     chunks = [(xs, ys) for X, y in batches.values() for xs, ys in zip(X.split(B), y.split(B))]
     total_steps = E * len(chunks)
     device, model, opt, scheduler, loss_fn = get_elements(t, total_steps, encoder_params, LR, encoder)
+    # load checkpoint if arg is passed in
+    if checkpoint is not None:
+        c = torch.load(checkpoint, map_location=device)
+        model.load_state_dict(c["model"])
+        log.info("resumed weights from %s (step %d)", checkpoint, c["step"])
 
     # load eval data
     lers = {}
@@ -173,6 +190,7 @@ def run_training(model_cfg=None, run_name=None, return_summary=False): #changed 
     for r in eval_rounds:
         lers[r] = []
         losses[r] = []
+        # validate on base data. for fine tuning case specifically. could be changed depending on curriculum
         Xv, yv = load_tokens(DATA_DIR, "val", r)
         Xv, yv = Xv.to(device), yv.to(device)
         eval_data[r] = (Xv, yv)
@@ -254,4 +272,20 @@ def run_training(model_cfg=None, run_name=None, return_summary=False): #changed 
     return lers, losses, total_steps
             
 if __name__ == "__main__":
-    run_training()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--resume", action="store_true", help="resume from checkpoint")
+    parser.add_argument("--dataset", type=Path, default=None)
+    parser.add_argument("--checkpoint", type=Path, default=None)
+    parser.add_argument("--epochs", type=int, default=None)
+    args = parser.parse_args()
+    r = args.resume
+    ds = args.dataset
+    num_epochs = args.epochs
+    checkpoint = args.checkpoint
+
+    if ds is None and not r:
+        run_training(num_epochs=num_epochs)
+    elif ds and r:
+        run_training(ds_to_resume_path=ds, num_epochs=num_epochs, checkpoint=checkpoint)
+    else:
+        raise RuntimeError("--resume and --dataset must be passed together with valid args")
