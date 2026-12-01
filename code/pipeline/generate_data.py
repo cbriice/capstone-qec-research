@@ -86,10 +86,11 @@ def sample_round(dem: stim.DetectorErrorModel, n_target: int, empty_keep: float,
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
-    parser.add_argument("--dynamic-p", type=bool, default=False)
+    parser.add_argument("--dynamic-p", action="store_true")
     args = parser.parse_args()
     # generate with dynamic p
     dynamic_p = args.dynamic_p
+    print(f"use dynamic p: {dynamic_p}")
     cfg = load_config()
 
     run_dir = DATA_DIR / datetime.now().strftime("%Y-%m-%d_%H%M%S")   # one folder per run, local time
