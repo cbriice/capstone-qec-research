@@ -223,7 +223,7 @@ z = w^Tg + b, g = 1/N * sum(LN(e_L)); z is per-basis.
 # ============================================================================================
 
 def load_config() -> dict[str, Any]:
-    cfg = ACTIVE_CONFIG
+    cfg = CONFIG
     c, r, d = cfg["circuit"], cfg["rounds"], cfg["dataset"]
     # validate config params
     assert c["distance"] >= 3 and c["distance"] % 2 == 1, "circuit.distance must be odd and >= 3"
