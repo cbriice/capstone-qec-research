@@ -14,7 +14,7 @@ DATA_DIR = PIPELINE_DIR / "data"
 TRAIN_VAL_SHOTS = 10000000
 
 CONFIG: dict = {
-  "seed": 42,
+  "seed": 22,
   "circuit": {
     "distance": 3,
     "basis": "z",

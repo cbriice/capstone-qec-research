@@ -53,7 +53,7 @@ def test():
         # MWPM comparison
         dem = stim.DetectorErrorModel.from_file(DATASET / "circuits" / f"r{r:03d}.dem")
         f = np.load(DATASET / "test" / f"r{r:03d}.npz")
-        pred = Matching.from_detector_error_model(dem, enable_correlations=True).decode_batch(f["dets"])
+        pred = Matching.from_detector_error_model(dem).decode_batch(f["dets"])
         mwpm_ler = (pred[:, 0] != f["obs"][:, 0]).mean()
         del f
         mwpm_lers.append(mwpm_ler)
