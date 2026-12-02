@@ -215,11 +215,7 @@ def run_training(
         metrics["mean_val_loss"] = sum(metrics["losses"].values()) / len(eval_rounds)
         if best_metrics is None or metrics["mean_val_loss"] < best_metrics["mean_val_loss"]:
             best_metrics = metrics
-            torch.save({
-                "config": t_cfg,
-                "model": model.state_dict(),
-                "validation": metrics,
-            }, save_path + "/best_model")
+            save_checkpoint(t, model, opt, scheduler, save_path + '/best_model', num_steps)
             log.info("Saved best_model at step %d | mean validation loss=%.6g", step, metrics["mean_val_loss"])
         return metrics
 
@@ -261,11 +257,7 @@ def run_training(
     end = time.time()
     log.info(f"TRAINING FINISHED | elapsed: {end - start}s")
     log.info("Saving model to %s\n", model_path)
-    torch.save({
-        "config": t_cfg,
-        "model": model.state_dict(),
-        "validation": final_metrics,
-    }, model_path)
+    save_checkpoint(t, model, opt, scheduler, model_path, num_steps)
     # return data for analysis
     if return_summary:
         return lers, losses, total_steps, summary
