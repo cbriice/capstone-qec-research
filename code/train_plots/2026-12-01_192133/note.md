@@ -1,0 +1,1 @@
++3 epochs of p=3e-3 data on top of best model from p=1e-3 5 epochs base training

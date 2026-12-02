@@ -1,0 +1,1 @@
++5 epochs 5e-3 error rate on top of the 3e-3 fine tuning. made basically zero difference
