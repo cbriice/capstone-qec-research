@@ -173,7 +173,7 @@ def run_training(
     # assume working dir is code/ and data is fixed under pipeline/data/{day}/train
     r_min, r_max = cfg["rounds"]
     batches = {r: load_tokens(data_dir, "train", r) for r in range(r_min, r_max + 1)}
-    chunks = [(xs, ys) for X, y in batches.values() for xs, ys in zip(X.split(B), y.split(B))]
+    chunks = [(r, xs, ys) for r, (X, y) in batches.items() for xs, ys in zip(X.split(B), y.split(B))]
     total_steps = E * len(chunks)
     device, model, opt, scheduler, loss_fn = get_elements(t, total_steps, encoder_params, LR, encoder)
     # load checkpoint if arg is passed in
@@ -196,15 +196,21 @@ def run_training(
         eval_data[r] = (Xv, yv)
 
     best_metrics = None
+    # running train loss per round count since the last validate() 
+    train_sum = {r: 0.0 for r in batches}
+    train_n = {r: 0 for r in batches}
 
     def validate(step):
         nonlocal best_metrics
-        metrics = {"step": step, "lers": {}, "losses": {}}
+        metrics = {"step": step, "lers": {}, "losses": {}, "train_losses": {}}
         log.info("entering eval at steps=%d", step)
         for r in eval_rounds:
             Xv, yv = eval_data[r]
             ler, loss_eval, pred_mean, y_mean = evaluate(model, loss_fn, Xv, yv, log)
-            log.info("r= %d, LER=%.4g, loss=%.4g, predictor_mean=%.4g, true_mean=%0.4g", r, ler, loss_eval, pred_mean, y_mean)
+            train_loss = float(train_sum[r] / train_n[r]) if train_n[r] else float("nan")
+            metrics["train_losses"][r] = train_loss
+            log.info("r= %d, LER=%.4g, loss=%.4g, train_loss=%.4g (%d batches), predictor_mean=%.4g, true_mean=%0.4g",
+                     r, ler, loss_eval, train_loss, train_n[r], pred_mean, y_mean)
             if ler > 0.5:
                 log.warning("High LER detected")
             lers[r].append(ler)
@@ -217,6 +223,8 @@ def run_training(
             best_metrics = metrics
             save_checkpoint(t, model, opt, scheduler, save_path + '/best_model', num_steps)
             log.info("Saved best_model at step %d | mean validation loss=%.6g", step, metrics["mean_val_loss"])
+        for r in batches:
+            train_sum[r], train_n[r] = 0.0, 0
         return metrics
 
     # epoch outer loop
@@ -226,10 +234,12 @@ def run_training(
         random.shuffle(chunks)
 
         # inner loop over all round groups
-        for i, (Xt, yt) in enumerate(chunks):
+        for i, (rt, Xt, yt) in enumerate(chunks):
             model.train()
             Xt, yt = Xt.to(device), yt.to(device)
             loss = loss_fn(model(Xt), yt.float())
+            train_sum[rt] += loss.detach()      
+            train_n[rt] += 1
             opt.zero_grad()
             loss.backward()
             # normalize gradients
