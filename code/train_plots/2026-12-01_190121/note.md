@@ -1,0 +1,1 @@
+this one resumed from third epoch checkpoint on best memory z si1000 model. im gonna just try resuming from best model instead it seems more logical
