@@ -40,7 +40,7 @@ CONFIG: dict = {
     "batch_size": 1000,
     "warmup_ratio": 0.1,
     "lr_scheduler": "cosine",
-    "num_epochs": 5,              
+    "num_epochs": 20,              
     "lr": 5e-3,
     "weight_decay": 0.01,           # L2 regularization term for AdamW applied to each theta directly 
   }

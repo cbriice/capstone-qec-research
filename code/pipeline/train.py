@@ -29,7 +29,7 @@ def setup_logger(log_path: str) -> logging.Logger:
     return log
 
 # data directory
-DATA_DIR = "pipeline/data/2026-12-01_181234/"
+DATA_DIR = "pipeline/data/2026-12-01_181320/"
 
 # deep merge two dicts. so that .update() doesn't override base config naively
 def deep_merge(base: dict, override: dict):

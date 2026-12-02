@@ -15,8 +15,8 @@ import numpy as np
 from pymatching import Matching
 
 def test():
-    DATASET = Path("pipeline/data/2026-12-01_181234")
-    MODEL_PATH = "pipeline/data/train/2026-12-01_193818/best_model"
+    DATASET = Path("pipeline/data/2026-11-30_220312")
+    MODEL_PATH = "pipeline/data/train/2026-12-01_200406/best_model"
     device = "cuda" if torch.cuda.is_available() else "cpu"
     checkpoint = torch.load(MODEL_PATH, map_location=device)
     print(f"Testing {MODEL_PATH}")
@@ -30,7 +30,7 @@ def test():
 
     # get rounds from config
     cfg = load_config()
-    r_low, r_hi = cfg["rounds"]
+    r_low, r_hi = (11, 21)
     t = cfg["training"]
     model = Decoder(d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"])).to(device)
     model.load_state_dict(checkpoint["model"])
@@ -73,7 +73,7 @@ def test():
     ax.set_yscale("log", nonpositive="clip")   # clip: an error bar reaching <= 0 runs to the axis edge instead of vanishing
     ax.grid(axis="y", which="both", alpha=0.3)
     plt.ylabel("LER (log scale)")
-    path = Path("train_plots/2026-12-01_194823/test.png")
+    path = Path("train_plots/2026-12-01_202423/test_on_ood_rounds.png")
     fig.savefig(path)
     print(f"Saved plot to {path}")
 
