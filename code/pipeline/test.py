@@ -15,7 +15,7 @@ import numpy as np
 from pymatching import Matching
 
 def test():
-    DATASET = Path("pipeline/data/2026-12-02_z_si1000_1e-3_1-21")
+    DATASET = Path("pipeline/data/2026-11-30_171923")
     MODEL_PATH = "pipeline/data/train/2026-12-01_z_train5e-3/best_model"
     device = "cuda" if torch.cuda.is_available() else "cpu"
     checkpoint = torch.load(MODEL_PATH, map_location=device)
@@ -30,7 +30,7 @@ def test():
 
     # get rounds from config
     cfg = load_config()
-    r_low, r_hi = cfg["rounds"]
+    r_low, r_hi = 1, 10
     t = cfg["training"]
     model = Decoder(d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"])).to(device)
     model.load_state_dict(checkpoint["model"])
@@ -78,12 +78,12 @@ def test():
     ax.errorbar(rs, eps, yerr=eps_se, capsize=3, label="Transformer")
     ax.errorbar(rs, mwpm_eps, yerr=mwpm_eps_se, capsize=3, label="MWPM", color='r')
     ax.legend()
-    plt.title("Z memory LERs for each round count 1-10 at p=1e-3 dynamic p (AQ1 Table S1 ratios)")
+    plt.title("Z memory per-round LER, r=1-10, p=1e-3 SI1000 (train 5e-3)")
     plt.xlabel("rounds")
     ax.set_yscale("log", nonpositive="clip")   # clip: an error bar reaching <= 0 runs to the axis edge instead of vanishing
     ax.grid(axis="y", which="both", alpha=0.3)
     plt.ylabel("per-round LER ε (log scale)")
-    path = Path("train_plots/2026-12-01_202423/test_p=1e-3_normalized.png")
+    path = Path("train_plots/2026-12-01_202423/test_p=1e-3_r1-10_normalized.png")
     fig.savefig(path)
     print(f"Saved plot to {path}")
 
