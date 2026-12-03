@@ -68,6 +68,7 @@ def main():
     ap.add_argument("--dataset", type=Path, default=None)
     ap.add_argument("--checkpoint", type=Path, default=None)
     ap.add_argument("--epochs", type=int, default=None, help="override num_epochs from config.py")
+    ap.add_argument("--no-t", action="store_true", help="drop the t (time) feature from the tokens")
     args = ap.parse_args()
     if args.resume != (args.dataset is not None) or args.resume != (args.checkpoint is not None):
         ap.error("--resume, --dataset and --checkpoint must be passed together")
@@ -76,11 +77,12 @@ def main():
     E = args.epochs or cfg["training"]["num_epochs"]
     if args.epochs:
         cfg["training"]["num_epochs"] = args.epochs
+    cfg["include_t"] = not args.no_t
     if args.resume:
         cfg["resume"] = {"dataset": str(args.dataset), "checkpoint": str(args.checkpoint)}
 
     lers, losses, total_steps = run_training(ds_to_resume_path=args.dataset, num_epochs=args.epochs,
-                                             checkpoint=args.checkpoint)
+                                             checkpoint=args.checkpoint, include_t=not args.no_t)
 
     name = datetime.now().strftime("%Y-%m-%d_%H%M%S") + (f"_{args.tag}" if args.tag else "")
     out = OUT_ROOT / name

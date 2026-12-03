@@ -32,16 +32,17 @@ MODELS = [
 OUT = Path("claude/visuals/seed_compare")
 
 
-def load_model(path: str, device: str) -> tuple[Decoder, int]:
+def load_model(path: str, device: str) -> tuple[Decoder, int, bool]:
     ckpt = torch.load(path, map_location=device)
     saved = json.loads(ckpt["config"])
     t = load_config()["training"]
     current = json.loads(json.dumps(t, default=str))
     for k in ["encoder", "num_layers"]:                     # same check as test.py: Decoder is built from config.py
         assert saved[k] == current[k], f"{path}: {k} differs from config.py\n saved:   {saved[k]}\n current: {current[k]}"
-    model = Decoder(d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"])).to(device)
+    model = Decoder(d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"]),
+                    n_features=ckpt["model"]["embed.weight"].shape[1]).to(device)
     model.load_state_dict(ckpt["model"])
-    return model.eval(), saved.get("seed")
+    return model.eval(), saved.get("seed"), saved.get("include_t", True)   # no key: trained before --no-t, used t
 
 
 def main() -> None:
@@ -50,20 +51,20 @@ def main() -> None:
     lo, hi = load_config()["rounds"]
     rounds = list(range(lo, hi + 1))
     res = {"dataset": str(DATASET), "rounds": rounds, "shots": [], "mwpm": [],
-           "models": [{"path": p, "seed": s, "ler": [], "z_vs_mwpm": []} for p, _, s in models]}
+           "models": [{"path": p, "seed": s, "include_t": it, "ler": [], "z_vs_mwpm": []} for p, _, s, it in models]}
 
     for r in rounds:
         f = np.load(DATASET / "test" / f"r{r:03d}.npz")
         obs = f["obs"][:, 0].astype(bool)
         dem = stim.DetectorErrorModel.from_file(DATASET / "circuits" / f"r{r:03d}.dem")
         m_wrong = Matching.from_detector_error_model(dem).decode_batch(f["dets"])[:, 0].astype(bool) != obs
-        X, _ = load_tokens(DATASET, "test", r)
+        X = {it: load_tokens(DATASET, "test", r, include_t=it)[0] for it in {m[3] for m in models}}
         res["shots"].append(len(obs))
         res["mwpm"].append(float(m_wrong.mean()))
         line = f"r={r:2d} | MWPM {100 * m_wrong.mean():.3f}%"
-        for (_, model, seed), out in zip(models, res["models"]):
+        for (_, model, seed, it), out in zip(models, res["models"]):
             with torch.no_grad():
-                logits = torch.cat([model(x.to(device)) for x in X.split(10000)]).cpu().numpy()
+                logits = torch.cat([model(x.to(device)) for x in X[it].split(10000)]).cpu().numpy()
             t_wrong = (logits > 0) != obs
             b, c = int((t_wrong & ~m_wrong).sum()), int((~t_wrong & m_wrong).sum())
             z = (c - b) / np.sqrt(b + c) if b + c else 0.0

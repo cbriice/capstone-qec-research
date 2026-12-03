@@ -5,7 +5,7 @@ import json
 import torch
  
  
-def load_tokens(run_dir, split, r):
+def load_tokens(run_dir, split, r, include_t=True):
     run_dir = Path(run_dir)
     basis = json.loads((run_dir / "manifest.json").read_text())["config"]["circuit"]["basis"]
     circuit = stim.Circuit.from_file(run_dir / "circuits" / f"r{r:03d}.stim")
@@ -15,16 +15,19 @@ def load_tokens(run_dir, split, r):
     if dets.shape[1] != circuit.num_detectors:      # older bit-packed runs
         dets = np.unpackbits(dets, axis=1, bitorder="little", count=circuit.num_detectors)
     labels = f["obs"][:, 0]
-    return torch.from_numpy(make_tokens(circuit, dets.astype(bool), basis)), torch.from_numpy(labels).float()
+    return torch.from_numpy(make_tokens(circuit, dets.astype(bool), basis, include_t)), torch.from_numpy(labels).float()
  
-def create_position_features(circuit: stim.Circuit, syndrome: np.ndarray) -> np.ndarray:
+def create_position_features(circuit: stim.Circuit, syndrome: np.ndarray, include_t=True) -> np.ndarray:
     stab_coords = circuit.get_detector_coordinates()                                            #gets stabilizer coordinates from stim circuit
     xyt = np.array([stab_coords[k] for k in range(circuit.num_detectors)], dtype=np.float32)    #creates numpy array of coords 
     two_d = max(max(c[0], c[1]) for c in circuit.get_final_qubit_coordinates().values())        #gets maximum coord position
     x = xyt[:, 0] / two_d - 0.5                                                                 #normalizes x to [0,1] and centers on 0
     y = xyt[:, 1] / two_d - 0.5                                                                 #normalizes y to [0,1] and centers on 0
-    t = xyt[:, 2] / xyt[:, 2].max()                                                             #normalizes t to [0,1]
-    position = np.stack([x, y, t], axis=1)                                                      #combines x,y,t on columns
+    if include_t:
+        t = xyt[:, 2] / xyt[:, 2].max()                                                         #normalizes t to [0,1]
+        position = np.stack([x, y, t], axis=1)                                                  #combines x,y,t on columns
+    else:
+        position = np.stack([x, y], axis=1)                                  
     shots = syndrome.shape[0]                                                                   #gets number of shots
     return np.concatenate([syndrome[:, :, None].astype(np.float32),                             #adds axis of length 1 to syndrome
                                                                                                 #creating [shots, stabilizers, 1]
@@ -55,7 +58,7 @@ def _append(tokens: np.ndarray, column: np.ndarray) -> np.ndarray:
     return np.concatenate([tokens, col], axis=2)                                                #concatenates tokens and column along right axis
  
  
-def make_tokens(circuit: stim.Circuit, dets: np.ndarray, basis: str = "z") -> np.ndarray:
-    tokens = create_position_features(circuit, dets)
+def make_tokens(circuit: stim.Circuit, dets: np.ndarray, basis: str = "z", include_t=True) -> np.ndarray:
+    tokens = create_position_features(circuit, dets, include_t)
     tokens = add_stabilizer_type(circuit, tokens, basis)
     return add_final_round(circuit, tokens)

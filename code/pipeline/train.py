@@ -2,7 +2,6 @@
 hand written and maintained training script. i dont fw argparse so these are the following hardcoded info:
 - training data directory :29
 - rounds to validate on   :132
-- training data stats     :114
 - eval step increments    :165  
 PREFERRED: run with python3 -m claude.plot_training, otherwise analysis is difficult
 """
@@ -59,10 +58,10 @@ def create_encoder(encoder_params: dict, L: int):
 
 # Decoder is the attention pipeline e2e
 class Decoder(nn.Module):
-    def __init__(self, d: int, encoder):
+    def __init__(self, d: int, encoder, n_features: int = 6):
         super().__init__()
-        # embed into d_model dimensions. 6 = num features per token.
-        self.embed = nn.Linear(6, d)
+        # embed into d_model dimensions. n_features = num features per token (6 with t, 5 without)
+        self.embed = nn.Linear(n_features, d)
         # self-attention and MLP. default config: norm after included. normalized output fed to linear pooler
         self.encoder = encoder
         # pooling z = w^Tg + b is single logit for single memory experiment. V1 ONLY. in practice out_features=2; X and Z frame
@@ -73,10 +72,10 @@ class Decoder(nn.Module):
         return self.head(x.mean(1)).squeeze(-1)
 
 
-def get_elements(t, steps, encoder_params, LR, encoder):
+def get_elements(t, steps, encoder_params, LR, encoder, n_features=6):
     """Get the shit you need for training. Pass steps as param for setting scheduler config"""
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = Decoder(d=encoder_params["d_model"], encoder=encoder).to(device) #changed from model = Decoder().to(device)
+    model = Decoder(d=encoder_params["d_model"], encoder=encoder, n_features=n_features).to(device) #changed from model = Decoder().to(device)
     # use AdamW as default. maybe we change this idk its pretty standard
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=t["weight_decay"])
     # warmup + either cosine or linear depending on config. linear default is arbitrary choice
@@ -122,7 +121,8 @@ def save_checkpoint(t, model: Decoder, opt, scheduler, path, step):
 
 def run_training(
         model_cfg=None, run_name=None, return_summary=False,       # params for hyperparam sweep code
-        ds_to_resume_path=None, num_epochs=None, checkpoint=None   # checkpoint override params - argparse
+        ds_to_resume_path=None, num_epochs=None, checkpoint=None,   # checkpoint override params - argparse
+        include_t=True
     ):
     # bookkeeping
     start = time.time()
@@ -163,6 +163,7 @@ def run_training(
 
     current_training_cfg = dict(t) # added
     current_training_cfg["seed"] = cfg["seed"]
+    current_training_cfg["include_t"] = include_t     # test.py / seed_compare read this to rebuild the same tokens
 
     t_cfg = json.dumps(current_training_cfg, indent=2, default=str) 
     log.info("TRAINING CONFIG: \n%s", t_cfg)
@@ -172,10 +173,11 @@ def run_training(
     # load training data and unpack rounds in fixed batch sizes
     # assume working dir is code/ and data is fixed under pipeline/data/{day}/train
     r_min, r_max = cfg["rounds"]
-    batches = {r: load_tokens(data_dir, "train", r) for r in range(r_min, r_max + 1)}
+    batches = {r: load_tokens(data_dir, "train", r, include_t=include_t) for r in range(r_min, r_max + 1)}
     chunks = [(r, xs, ys) for r, (X, y) in batches.items() for xs, ys in zip(X.split(B), y.split(B))]
     total_steps = E * len(chunks)
-    device, model, opt, scheduler, loss_fn = get_elements(t, total_steps, encoder_params, LR, encoder)
+    n_features = batches[r_min][0].shape[-1]
+    device, model, opt, scheduler, loss_fn = get_elements(t, total_steps, encoder_params, LR, encoder, n_features)
     # load checkpoint if arg is passed in
     if checkpoint is not None:
         c = torch.load(checkpoint, map_location=device)
@@ -191,7 +193,7 @@ def run_training(
         lers[r] = []
         losses[r] = []
         # validate on base data. for fine tuning case specifically. could be changed depending on curriculum
-        Xv, yv = load_tokens(DATA_DIR, "val", r)
+        Xv, yv = load_tokens(DATA_DIR, "val", r, include_t=include_t)
         Xv, yv = Xv.to(device), yv.to(device)
         eval_data[r] = (Xv, yv)
 
@@ -221,7 +223,7 @@ def run_training(
         metrics["mean_val_loss"] = sum(metrics["losses"].values()) / len(eval_rounds)
         if best_metrics is None or metrics["mean_val_loss"] < best_metrics["mean_val_loss"]:
             best_metrics = metrics
-            save_checkpoint(t, model, opt, scheduler, save_path + '/best_model', num_steps)
+            save_checkpoint(current_training_cfg, model, opt, scheduler, save_path + '/best_model', step)
             log.info("Saved best_model at step %d | mean validation loss=%.6g", step, metrics["mean_val_loss"])
         for r in batches:
             train_sum[r], train_n[r] = 0.0, 0
@@ -267,7 +269,7 @@ def run_training(
     end = time.time()
     log.info(f"TRAINING FINISHED | elapsed: {end - start}s")
     log.info("Saving model to %s\n", model_path)
-    save_checkpoint(t, model, opt, scheduler, model_path, num_steps)
+    save_checkpoint(current_training_cfg, model, opt, scheduler, model_path, num_steps)
     # return data for analysis
     if return_summary:
         return lers, losses, total_steps, summary
@@ -279,15 +281,19 @@ if __name__ == "__main__":
     parser.add_argument("--dataset", type=Path, default=None)
     parser.add_argument("--checkpoint", type=Path, default=None)
     parser.add_argument("--epochs", type=int, default=None)
+    parser.add_argument("--no-t", action="store_true")
     args = parser.parse_args()
     r = args.resume
     ds = args.dataset
     num_epochs = args.epochs
     checkpoint = args.checkpoint
+    no_t = args.no_t
+    # doing this so that u dont have to always pass an arg to include t token. yes this is shitty code fuck it idc
+    include_t = False if no_t else True
 
     if ds is None and not r:
-        run_training(num_epochs=num_epochs)
+        run_training(num_epochs=num_epochs, include_t=include_t)
     elif ds and r:
-        run_training(ds_to_resume_path=ds, num_epochs=num_epochs, checkpoint=checkpoint)
+        run_training(ds_to_resume_path=ds, num_epochs=num_epochs, checkpoint=checkpoint, include_t=include_t)
     else:
         raise RuntimeError("--resume and --dataset must be passed together with valid args")

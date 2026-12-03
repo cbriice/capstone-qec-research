@@ -16,7 +16,7 @@ from pymatching import Matching
 
 def test():
     DATASET = Path("pipeline/data/2026-12-02_z_si1000_1e-3_1-21")
-    MODEL_PATH = "pipeline/data/train/2026-12-01_z_train5e-3/best_model"
+    MODEL_PATH = "pipeline/data/train/2026-12-02_235812/best_model"
     device = "cuda" if torch.cuda.is_available() else "cpu"
     checkpoint = torch.load(MODEL_PATH, map_location=device)
     print(f"Testing {MODEL_PATH}")
@@ -32,7 +32,9 @@ def test():
     cfg = load_config()
     r_low, r_hi = cfg["rounds"]
     t = cfg["training"]
-    model = Decoder(d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"])).to(device)
+    include_t = train_cfg.get("include_t", True)     # checkpoints from before --no-t have no key and used t
+    n_features = checkpoint["model"]["embed.weight"].shape[1]
+    model = Decoder(d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"]), n_features=n_features).to(device)
     model.load_state_dict(checkpoint["model"])
     model.eval()
 
@@ -41,7 +43,7 @@ def test():
     ns = []
     for r in range(r_low, r_hi + 1):
         # transformer test
-        X, y = load_tokens(DATASET, "test", r)
+        X, y = load_tokens(DATASET, "test", r, include_t=include_t)
         X, y = X.to(device), y.to(device)
         with torch.no_grad():
             logits = torch.cat([model(xc) for xc in X.split(10000)])
@@ -83,7 +85,7 @@ def test():
     ax.set_yscale("log", nonpositive="clip")   # clip: an error bar reaching <= 0 runs to the axis edge instead of vanishing
     ax.grid(axis="y", which="both", alpha=0.3)
     plt.ylabel("per-round LER ε (log scale)")
-    path = Path("train_plots/2026-12-01_202423/test_p=1e-3_normalized.png")
+    path = Path("train_plots/2026-12-03_001838/test_p=1e-3_normalized.png")
     fig.savefig(path)
     print(f"Saved plot to {path}")
 
