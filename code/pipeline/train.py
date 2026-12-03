@@ -59,10 +59,10 @@ def create_encoder(encoder_params: dict, L: int):
 
 # Decoder is the attention pipeline e2e
 class Decoder(nn.Module):
-    def __init__(self, d: int, encoder):
+    def __init__(self, n_features: int, d: int, encoder):
         super().__init__()
-        # embed into d_model dimensions. 6 = num features per token.
-        self.embed = nn.Linear(6, d)
+        # embed into d_model dimensions. n_features = num features per token = X.shape[-1]
+        self.embed = nn.Linear(n_features, d)
         # self-attention and MLP. default config: norm after included. normalized output fed to linear pooler
         self.encoder = encoder
         # pooling z = w^Tg + b is single logit for single memory experiment. V1 ONLY. in practice out_features=2; X and Z frame
@@ -73,10 +73,10 @@ class Decoder(nn.Module):
         return self.head(x.mean(1)).squeeze(-1)
 
 
-def get_elements(t, steps, encoder_params, LR, encoder):
+def get_elements(t, steps, encoder_params, LR, encoder, n_features):
     """Get the shit you need for training. Pass steps as param for setting scheduler config"""
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = Decoder(d=encoder_params["d_model"], encoder=encoder).to(device) #changed from model = Decoder().to(device)
+    model = Decoder(n_features, d=encoder_params["d_model"], encoder=encoder).to(device)
     # use AdamW as default. maybe we change this idk its pretty standard
     opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=t["weight_decay"])
     # warmup + either cosine or linear depending on config. linear default is arbitrary choice
@@ -175,7 +175,9 @@ def run_training(
     batches = {r: load_tokens(data_dir, "train", r) for r in range(r_min, r_max + 1)}
     chunks = [(r, xs, ys) for r, (X, y) in batches.items() for xs, ys in zip(X.split(B), y.split(B))]
     total_steps = E * len(chunks)
-    device, model, opt, scheduler, loss_fn = get_elements(t, total_steps, encoder_params, LR, encoder)
+    n_features = chunks[0][1].shape[-1]     # tokens are (shots, detectors, features)
+    log.info("features per token: %d", n_features)
+    device, model, opt, scheduler, loss_fn = get_elements(t, total_steps, encoder_params, LR, encoder, n_features)
     # load checkpoint if arg is passed in
     if checkpoint is not None:
         c = torch.load(checkpoint, map_location=device)

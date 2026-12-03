@@ -39,7 +39,7 @@ def load_model(path: str, device: str) -> tuple[Decoder, int]:
     current = json.loads(json.dumps(t, default=str))
     for k in ["encoder", "num_layers"]:                     # same check as test.py: Decoder is built from config.py
         assert saved[k] == current[k], f"{path}: {k} differs from config.py\n saved:   {saved[k]}\n current: {current[k]}"
-    model = Decoder(d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"])).to(device)
+    model = Decoder(ckpt["model"]["embed.weight"].shape[1], d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"])).to(device)
     model.load_state_dict(ckpt["model"])
     return model.eval(), saved.get("seed")
 

@@ -32,7 +32,8 @@ def test():
     cfg = load_config()
     r_low, r_hi = cfg["rounds"]
     t = cfg["training"]
-    model = Decoder(d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"])).to(device)
+    n_features = checkpoint["model"]["embed.weight"].shape[1]
+    model = Decoder(n_features, d=t["encoder"]["d_model"], encoder=create_encoder(t["encoder"], t["num_layers"])).to(device)
     model.load_state_dict(checkpoint["model"])
     model.eval()
 

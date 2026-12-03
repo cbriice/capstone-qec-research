@@ -1,9 +1,9 @@
 import itertools
 import copy
 import csv
+import torch
 
 from pipeline.config import load_config
-from pipeline import train
 from pipeline.train import run_training
 
 def main():
@@ -48,11 +48,9 @@ def main():
             model_cfg={"training": model_cfg}, run_name=run_name, return_summary=True
         )
 
-        # Build a separate model to count parameters with the new explicit encoder API.
-        count_encoder = train.create_encoder(model_cfg["encoder"], model_cfg["num_layers"])
-        count_model = train.Decoder(d=params["d_model"], encoder=count_encoder)
-        num_params = sum(p.numel() for p in count_model.parameters())
-        del count_model, count_encoder
+        # count parameters from the saved weights (model has no buffers, so state_dict = parameters)
+        state = torch.load(summary["output_dir"] + "/best_model", map_location="cpu")["model"]
+        num_params = sum(v.numel() for v in state.values())
 
         row = {
             **params,

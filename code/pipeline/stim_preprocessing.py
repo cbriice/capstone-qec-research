@@ -49,6 +49,21 @@ def add_final_round(circuit: stim.Circuit, tokens: np.ndarray) -> np.ndarray:
     return _append(tokens, t == t.max())                                                        #appends array of if t == t.max()
  
  
+def add_logical_support(circuit: stim.Circuit, tokens: np.ndarray) -> np.ndarray:
+    qubit_xy = circuit.get_final_qubit_coordinates()                                            #qubit index -> [x, y]
+    measured, logical = [], set()                                                               #measured: qubit index of every measurement, in order
+    for inst in circuit.flattened():
+        if stim.gate_data(inst.name).produces_measurements:
+            measured += [t.value for t in inst.targets_copy()]
+        elif inst.name == "OBSERVABLE_INCLUDE":                                                 #rec[-k] targets -> the data qubits defining the logical
+            logical |= {tuple(qubit_xy[measured[t.value]]) for t in inst.targets_copy()}        #t.value is negative, indexes from end of measured
+    coords = circuit.get_detector_coordinates()
+    touches = np.array([any((coords[k][0] + dx, coords[k][1] + dy) in logical                   #stabilizer support = 4 diagonal data qubits (x±1, y±1)
+                            for dx in (-1, 1) for dy in (-1, 1))
+                        for k in range(circuit.num_detectors)])
+    return _append(tokens, touches)
+
+
 def _append(tokens: np.ndarray, column: np.ndarray) -> np.ndarray:
     col = np.broadcast_to(column.astype(np.float32)[None, :, None]                              #turns column into a (1, stabilizer, 1) array
                           , (tokens.shape[0], tokens.shape[1], 1))                              #sets broacast size to (shots, stabilizers, 1)
@@ -58,4 +73,5 @@ def _append(tokens: np.ndarray, column: np.ndarray) -> np.ndarray:
 def make_tokens(circuit: stim.Circuit, dets: np.ndarray, basis: str = "z") -> np.ndarray:
     tokens = create_position_features(circuit, dets)
     tokens = add_stabilizer_type(circuit, tokens, basis)
-    return add_final_round(circuit, tokens)
+    tokens = add_final_round(circuit, tokens)
+    return add_logical_support(circuit, tokens)
