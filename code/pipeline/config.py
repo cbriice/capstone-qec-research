@@ -20,7 +20,7 @@ CONFIG: dict = {
     "basis": "z",
     "p": 0.001
   },
-  "rounds": [1, 21],              # [min, max], inclusive; equal shots per r in every split (AQ1 pretraining used 1..25)
+  "rounds": [1, 10],              # [min, max], inclusive; equal shots per r in every split (AQ1 pretraining used 1..25)
   "dataset": {
     "train_val_shots": TRAIN_VAL_SHOTS,
     "val_fraction": 0.1,

@@ -10,6 +10,7 @@ What has been learned and settled across sessions, so each session can pick up w
 | [decoder_complexity.md](decoder_complexity.md) | Why matching needs graphlike edges (P vs NP-complete/#P-hard), BP's cost and failure mode, p → weights in general (static vs dynamic, ML decoders), MWPM runtime typical vs worst case, boundary vs bulk | 2026-10-20 → 2026-10-26 |
 | [cryo_hardware_constraints.md](cryo_hardware_constraints.md) | How a ≤4 K FPGA/cryo placement bounds model size: stage cooling budgets, energy per MAC, power/latency/memory constraints → MACs per round, superconducting-architecture landscape (cryo-CMOS, cryo-FPGA, SFQ) | 2026-10-29 → |
 | [mwpm_gap_derivation.md](mwpm_gap_derivation.md) | How PyMatching builds its graph, what decomposing hyperedges throws away, and an algebraic proof of why MWPM picks the wrong class | 2026-10-08 → 2026-10-20 |
+| [recurrent_transformer.md](recurrent_transformer.md) | Encoding time without a time feature: the AQ1 recurrent syndrome transformer, the round-token transformer (RTT), AQ2; why a t/t_max feature and mean pooling hurt generalization to more rounds | 2026-12-03 → |
 | [rolling_window_labels.md](rolling_window_labels.md) | Both logicals from one simulation (Pauli-target observables, noiseless MPP boundaries), per-round frame-flip labels and why they're ambiguous at Θ(p) per cut, why rolling windows double-fire, soft-XOR rollout loss | 2026-11-30 → |
 
 ## Settled conclusions
