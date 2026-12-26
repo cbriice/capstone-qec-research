@@ -1,4 +1,4 @@
-"""Plot top architectures without retraining: python -m pipeline.plot_sweep."""
+"""Plot top architectures without retraining: python -m pipeline.analysis.plot_sweep."""
 
 import argparse
 import csv

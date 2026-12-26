@@ -49,7 +49,7 @@ Run the scripts from inside this folder. They also work from anywhere, because e
 the scripts themselves.
 
 ```
-cd feature_examination
+cd code/pipeline/analysis/feature_examination
 python tests.py                                   # under a minute: checks the code and config.py
 python generate_data.py                           # under a minute: writes data/<date_time>/
 python experiments.py                             # 57 training runs: writes experiments/<data folder name>/

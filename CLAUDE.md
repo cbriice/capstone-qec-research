@@ -16,7 +16,9 @@ The project is detailed in PROJECT.md (reference this for direction and detailed
 ├── code
 │   ├── [team notebooks: data_pipe, mwpm, preprocessing]
 │   ├── pipeline
-│   │   └── [production pipeline: scripts + config.json; TRACKER.md = decisions/roadmap; data/ gitignored]
+│   │   ├── [production pipeline only: config, data generation, preprocessing, train, test; data/ gitignored]
+│   │   ├── analysis [sweeps, comparisons, plots, stats, feature_examination/; run from code/ as python -m pipeline.analysis.<name>]
+│   │   └── docs [TRACKER.md = decisions/roadmap, NOTES.md]
 │   ├── train_plots
 │   │   └── [git-tracked training plots, one folder per run; written by claude/plot_training.py]
 │   └── claude

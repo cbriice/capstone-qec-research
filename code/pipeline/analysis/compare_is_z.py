@@ -3,8 +3,8 @@
 Built on the team pipeline: generate_data.py makes the data, stim_preprocessing.make_tokens builds the
 tokens, and train.py's create_encoder, get_elements and evaluate train the model with the config.py settings.
 
-Run from code/:  python -m pipeline.compare_is_z           finds or makes the data, trains and tests every run, compares
-                 python -m pipeline.compare_is_z --plot    only redraws the comparison from finished runs
+Run from code/:  python -m pipeline.analysis.compare_is_z           finds or makes the data, trains and tests every run, compares
+                 python -m pipeline.analysis.compare_is_z --plot    only redraws the comparison from finished runs
 Output: pipeline/data/compare_is_z/  one folder per run (train.log, history.json, best_model, results.json),
         plus compare.png and compare.csv. A run whose results.json has the same settings is not trained again.
 """

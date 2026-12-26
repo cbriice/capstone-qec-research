@@ -10,7 +10,7 @@ DATA_DIR = PIPELINE_DIR / "data"
 
 # ==================================== CONFIG ===============================================
 # some params are related. declare them here so that they can be used in computations to preserve ratios
-# tried so far: 10^6 across the board including all analysis in feature_examination/. for rounds 3-10: try bumping to 10^7
+# tried so far: 10^6 across the board including all analysis in analysis/feature_examination/. for rounds 3-10: try bumping to 10^7
 TRAIN_VAL_SHOTS = 10000000
 
 CONFIG: dict = {
